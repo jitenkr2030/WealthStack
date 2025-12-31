@@ -1,8 +1,4 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// WealthStack - Unified Wealth Platform Database Schema
 
 generator client {
   provider = "prisma-client-js"
@@ -13,20 +9,372 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// User & Identity Module
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                String   @id @default(cuid())
+  email             String   @unique
+  mobile            String?  @unique
+  name              String
+  avatar            String?
+  dateOfBirth       DateTime?
+  pan               String?  @unique
+  aadhaar           String?  @unique
+  kycStatus         KyCStatus @default(PENDING)
+  riskProfile       RiskProfile @default(MODERATE)
+  userType          UserType @default(RETAIL)
+  annualIncome      Float?
+  occupation        String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Relations
+  accounts          Account[]
+  portfolios        Portfolio[]
+  goals             Goal[]
+  sips              SIP[]
+  notifications     Notification[]
+  documents         UserDocument[]
+  
+  @@map("users")
 }
 
-model Post {
-  id        String   @id @default(cuid())
+model UserDocument {
+  id          String      @id @default(cuid())
+  userId      String
+  documentType DocumentType
+  documentUrl String
+  status      VerificationStatus @default(PENDING)
+  uploadedAt  DateTime @default(now())
+  verifiedAt  DateTime?
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("user_documents")
+}
+
+// Account Aggregation Module
+model Account {
+  id          String     @id @default(cuid())
+  userId      String
+  accountType AccountType
+  provider    String
+  accountNumber String?
+  ifsc        String?
+  balance     Float      @default(0)
+  currency    String     @default("INR")
+  isActive    Boolean    @default(true)
+  lastSync    DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assets Asset[]
+  
+  @@map("accounts")
+}
+
+// Portfolio & Asset Management
+model Portfolio {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  totalValue    Float    @default(0)
+  totalInvested Float    @default(0)
+  xirr          Float?   // Extended Internal Rate of Return
+  riskScore     Float?   // 0-100 risk score
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assets Asset[]
+  
+  @@map("portfolios")
+}
+
+model Asset {
+  id           String     @id @default(cuid())
+  portfolioId  String
+  accountId    String?
+  assetType    AssetType
+  assetSubtype String?
+  name         String
+  symbol       String?
+  quantity     Float      @default(0)
+  avgCost      Float      @default(0)
+  currentPrice Float?
+  currentValue Float      @default(0)
+  currency     String     @default("INR")
+  exchange     String?
+  lastUpdated  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  
+  portfolio Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  account   Account?   @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+  
+  @@map("assets")
+}
+
+// Transaction Management
+model Transaction {
+  id            String           @id @default(cuid())
+  assetId       String
+  type          TransactionType
+  amount        Float
+  quantity      Float?
+  price         Float?
+  date          DateTime
+  description   String?
+  category      String?
+  taxImplication TaxImplication?
+  createdAt     DateTime         @default(now())
+  
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  
+  @@map("transactions")
+}
+
+// Goals & SIP Module
+model Goal {
+  id                  String   @id @default(cuid())
+  userId              String
+  name                String
+  targetAmount        Float
+  currentAmount       Float    @default(0)
+  targetDate          DateTime
+  monthlyContribution Float    @default(0)
+  priority            GoalPriority @default(MEDIUM)
+  status              GoalStatus @default(ACTIVE)
+  successProbability  Float?   // AI-calculated probability
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sips  SIP[]
+  
+  @@map("goals")
+}
+
+model SIP {
+  id          String     @id @default(cuid())
+  userId      String
+  goalId      String?
+  assetId     String?
+  amount      Float
+  frequency   SIPFrequency @default(MONTHLY)
+  dayOfMonth  Int        @default(1)
+  startDate   DateTime
+  endDate     DateTime?
+  isActive    Boolean    @default(true)
+  stepUpRate  Float?     // Annual step-up percentage
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  
+  @@map("sips")
+}
+
+// AI & Intelligence Module
+model AIInsight {
+  id          String      @id @default(cuid())
+  userId      String
+  type        InsightType
+  title       String
+  description String
+  priority    Priority    @default(MEDIUM)
+  actionTaken Boolean     @default(false)
+  metadata    String?     // JSON metadata
+  createdAt   DateTime    @default(now())
+  expiresAt   DateTime?
+  
+  @@map("ai_insights")
+}
+
+model MarketAlert {
+  id          String       @id @default(cuid())
+  title       String
+  description String
+  alertType   AlertType
+  severity    AlertSeverity
+  isActive    Boolean      @default(true)
+  conditions  String?      // JSON conditions
+  createdAt   DateTime     @default(now())
+  
+  @@map("market_alerts")
+}
+
+// Notifications Module
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
   title     String
-  content   String?
-  published Boolean  @default(false)
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  message   String
+  type      NotificationType
+  isRead    Boolean          @default(false)
+  metadata  String?          // JSON metadata
+  createdAt DateTime         @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("notifications")
+}
+
+// Tax & Compliance Module
+model TaxReport {
+  id          String     @id @default(cuid())
+  userId      String
+  year        Int
+  ltcg        Float      @default(0) // Long-term capital gains
+  stcg        Float      @default(0) // Short-term capital gains
+  interest    Float      @default(0)
+  dividends   Float      @default(0)
+  totalTax    Float      @default(0)
+  status      ReportStatus @default(DRAFT)
+  generatedAt DateTime   @default(now())
+  
+  @@map("tax_reports")
+}
+
+// Enums
+enum KyCStatus {
+  PENDING
+  IN_PROGRESS
+  VERIFIED
+  REJECTED
+}
+
+enum RiskProfile {
+  CONSERVATIVE
+  MODERATE
+  AGGRESSIVE
+}
+
+enum UserType {
+  RETAIL
+  HNI
+  NRI
+  FAMILY
+}
+
+enum DocumentType {
+  PAN_CARD
+  AADHAAR_CARD
+  PASSPORT
+  BANK_STATEMENT
+  INCOME_PROOF
+  ADDRESS_PROOF
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum AccountType {
+  BANK
+  DEMAT
+  MUTUAL_FUND
+  CRYPTO_WALLET
+  US_BROKERAGE
+  INTERNATIONAL
+}
+
+enum AssetType {
+  FIXED_DEPOSIT
+  BOND
+  DEBT_MUTUAL_FUND
+  EQUITY_MUTUAL_FUND
+  STOCK
+  CRYPTO
+  ETF
+  REIT
+  GOLD
+  NPS
+  P2P_LENDING
+}
+
+enum TransactionType {
+  BUY
+  SELL
+  DEPOSIT
+  WITHDRAWAL
+  DIVIDEND
+  INTEREST
+  SIP_INVESTMENT
+}
+
+enum TaxImplication {
+  TAXABLE
+  TAX_EXEMPT
+  TAX_DEFERRED
+}
+
+enum GoalPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+  CANCELLED
+}
+
+enum SIPFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+}
+
+enum InsightType {
+  PORTFOLIO_REBALANCE
+  RISK_ALERT
+  OPPORTUNITY
+  TAX_OPTIMIZATION
+  GOAL_TRACKING
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertType {
+  MARKET_CRASH
+  PORTFOLIO_DRAWDOWN
+  MATURITY_REMINDER
+  SIP_FAILURE
+  REGULATORY_CHANGE
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+  ALERT
+}
+
+enum ReportStatus {
+  DRAFT
+  GENERATED
+  SUBMITTED
+  PROCESSED
 }
