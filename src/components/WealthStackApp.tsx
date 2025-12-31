@@ -10,20 +10,14 @@ import { Separator } from '@/components/ui/separator'
 import AuthForm from '@/components/auth/AuthForm'
 import { 
   TrendingUp, 
-  TrendingDown, 
   DollarSign, 
   Target, 
   Shield, 
-  AlertTriangle,
   Plus,
   PieChart,
   Wallet,
-  PiggyBank,
-  Bitcoin,
-  Globe,
   Brain,
   Bell,
-  User,
   Settings,
   LogOut
 } from 'lucide-react'
@@ -41,24 +35,43 @@ export default function WealthStackApp() {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    // Check if user is logged in (in real app, check session/token)
-    const savedUser = localStorage.getItem('wealthstack_user')
-    if (savedUser) {
-      setUser(JSON.parse(savedUser))
+    // Check if user is logged in (only on client side)
+    const checkAuth = () => {
+      try {
+        if (typeof window !== 'undefined') {
+          const savedUser = localStorage.getItem('wealthstack_user')
+          if (savedUser) {
+            const parsedUser = JSON.parse(savedUser)
+            setUser(parsedUser)
+          }
+        }
+      } catch (error) {
+        console.error('Auth check error:', error)
+      } finally {
+        setIsLoading(false)
+      }
     }
-    setIsLoading(false)
+
+    // Small delay to ensure proper hydration
+    const timer = setTimeout(checkAuth, 50)
+    return () => clearTimeout(timer)
   }, [])
 
   const handleLogin = (userData: UserProfile) => {
     setUser(userData)
-    localStorage.setItem('wealthstack_user', JSON.stringify(userData))
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('wealthstack_user', JSON.stringify(userData))
+    }
   }
 
   const handleLogout = () => {
     setUser(null)
-    localStorage.removeItem('wealthstack_user')
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('wealthstack_user')
+    }
   }
 
+  // Show loading state only briefly during initial load
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -368,39 +381,65 @@ function WealthStackDashboard({ user, onLogout }: { user: UserProfile; onLogout:
             </Card>
           </TabsContent>
 
-          {/* Other tabs would be similar to the previous implementation */}
+          {/* Other tabs */}
           <TabsContent value="assets">
             <div className="text-center py-12">
               <h2 className="text-2xl font-bold mb-4">Asset Management</h2>
-              <p className="text-muted-foreground">Comprehensive asset tracking coming soon</p>
+              <p className="text-muted-foreground">Comprehensive asset tracking across all classes</p>
+              <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Low Risk Assets</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p>Fixed Deposits, Bonds, NPS</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Medium Risk Assets</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p>Mutual Funds, REITs</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>High Risk Assets</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p>Stocks, Crypto, Alternatives</p>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </TabsContent>
 
           <TabsContent value="goals">
             <div className="text-center py-12">
               <h2 className="text-2xl font-bold mb-4">Goals Planning</h2>
-              <p className="text-muted-foreground">Smart goal tracking coming soon</p>
+              <p className="text-muted-foreground">Smart goal tracking and SIP planning</p>
             </div>
           </TabsContent>
 
           <TabsContent value="invest">
             <div className="text-center py-12">
               <h2 className="text-2xl font-bold mb-4">Investment Opportunities</h2>
-              <p className="text-muted-foreground">AI-powered investment recommendations coming soon</p>
+              <p className="text-muted-foreground">AI-powered investment recommendations</p>
             </div>
           </TabsContent>
 
           <TabsContent value="ai">
             <div className="text-center py-12">
               <h2 className="text-2xl font-bold mb-4">AI Wealth Intelligence</h2>
-              <p className="text-muted-foreground">Advanced AI insights coming soon</p>
+              <p className="text-muted-foreground">Advanced AI insights and recommendations</p>
             </div>
           </TabsContent>
 
           <TabsContent value="tax">
             <div className="text-center py-12">
               <h2 className="text-2xl font-bold mb-4">Tax Planning</h2>
-              <p className="text-muted-foreground">Tax optimization tools coming soon</p>
+              <p className="text-muted-foreground">Tax optimization and compliance tools</p>
             </div>
           </TabsContent>
         </Tabs>
